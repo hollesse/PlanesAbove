@@ -14,6 +14,7 @@ import type { AudioService } from './audio-service';
 import { assignSlots, emptySlots, type Slots } from './slots';
 import { composeSpeechParts } from './steckbrief';
 import { skyTimeAt } from '../weather/sun';
+import type { SkyWeather } from '../../../client/ui/domain/catalog';
 
 export interface FlightHealth { lastSuccessAt: number | null; lastTickAt: number | null; consecutiveFailures: number; lastErrorClass: string | null }
 
@@ -30,6 +31,8 @@ export class SkyService {
     sightings: SightingRepository; audio: AudioService; buildId: string; timeZone?: string;
     /** Type code correction (override table > hexdb > flight source). Default: override table only, hexdb is never asked. */
     types?: AircraftTypeResolver;
+    /** Current Wetterlage for `sky.weather: auto` (ADR 0006); without it (mock mode, tests) auto means Klar. */
+    weather?: { current(): SkyWeather };
   }) {
     this.bootAt = d.clock.now();
     this.types = d.types ?? new AircraftTypeResolver({ overrides: d.tables.typeOverrides ?? {}, clock: d.clock, log: d.log });
@@ -151,7 +154,7 @@ export class SkyService {
       lastSuccessAt: this.health.lastSuccessAt,
       place: config.place,
       clock: clockLabel,
-      sky: { time: config.sky.time === 'auto' ? skyTimeAt(now, config.location, config.sky.sun) : config.sky.time, weather: config.sky.weather },
+      sky: { time: config.sky.time === 'auto' ? skyTimeAt(now, config.location, config.sky.sun) : config.sky.time, weather: config.sky.weather === 'auto' ? (this.d.weather?.current() ?? 'clear') : config.sky.weather },
       planes: this.planes,
       recent: this.planes.length === 0 ? this.recentText(now) : undefined,
       client: config.client,

@@ -23,7 +23,13 @@ logLevel: info             # debug | info | warn | error (PLANESABOVE_LOG_LEVEL)
 # Himmel = Tageszeit x Wetterlage (ADR 0006).
 sky:
   time: auto               # auto = from the sun position at location (computed locally, no network); or pin one: dawn|day|dusk|night
-  weather: clear           # placeholder until the weather source exists: clear|light|overcast|fog|rain|snow|storm
+  weather: auto            # auto = Wetterlage from Open-Meteo current conditions (keyless, CC BY 4.0); or pin one: clear|light|overcast|fog|rain|snow|storm
+  weatherSource:           # only used for weather: auto in live mode (mock mode: auto = clear)
+    pollMinutes: 15        # Open-Meteo updates current values every 15 min; on failure the last Wetterlage stays
+    timeoutMs: 5000
+    fogBelowM: 1000        # visibility below this without precipitation -> Nebel
+    clearBelowPct: 20      # cloud cover below -> Klar
+    overcastAbovePct: 70   # cloud cover above -> Bedeckt; in between Leicht bewölkt
   sun:                     # solar elevation thresholds for time: auto (degrees)
     nightBelowDeg: -6      # below: Nacht (-6 = end of civil twilight)
     dayAboveDeg: 4         # above: Tag; in between Morgen- (sun rising) or Abenddämmerung (sun falling)
