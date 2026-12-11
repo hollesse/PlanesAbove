@@ -32,3 +32,14 @@ test('Himmel bewegt sich; Wetter- und Tageszeitwechsel blendet in 5 s ueber, dan
   await expect(page.locator('.pa-sky-flash')).toBeAttached();
   await expect(page.locator('.pa-sky .rain .pa-fall')).toBeAttached();
 });
+
+test('Himmel-Vorschau: ?himmel=dusk-storm zeigt diesen Himmel statt des gelieferten, ohne Parameter bleibt der echte', async ({ page }) => {
+  svc = await startMockService('one-plane');
+  const app = page.locator('#app');
+  await page.goto(svc.url + '/?himmel=dusk-storm');
+  await expect(app).toHaveAttribute('data-sky', 'dusk-storm');
+  await expect(app).toHaveAttribute('data-preview', 'himmel');
+  await expect(page.locator('.pa-sky-flash')).toBeAttached();
+  await page.goto(svc.url + '/');
+  await expect(app).not.toHaveAttribute('data-sky', 'dusk-storm');
+});
