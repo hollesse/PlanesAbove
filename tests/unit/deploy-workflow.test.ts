@@ -16,7 +16,7 @@ describe('deploy workflow (ADR 0022)', () => {
   it('publishes only after the test and e2e jobs (a failing test publishes no image)', () => {
     expect(wf.jobs.publish.needs).toEqual(['test', 'e2e']);
     const steps = wf.jobs.test.steps.map((s: { run?: string }) => s.run).filter(Boolean);
-    expect(steps).toEqual(['npm ci', 'npm run typecheck', 'npm test', 'npm run build']);
+    expect(steps).toEqual(['npm ci', 'npm run typecheck', 'npm test', 'npm run build', 'npm run build-storybook']);
     expect(wf.jobs.publish.permissions.packages).toBe('write');
   });
 
@@ -24,11 +24,31 @@ describe('deploy workflow (ADR 0022)', () => {
     expect(wf.jobs.e2e.needs).toBeUndefined(); // parallel to test; publish waits for both
     expect(wf.jobs.e2e['continue-on-error']).toBeUndefined();
     const runs = wf.jobs.e2e.steps.map((s: { run?: string }) => s.run).filter(Boolean);
-    expect(runs).toContain('npm run e2e -- ${{ matrix.projects }}');
-    // WebKit is the required engine (ADR 0003): one matrix leg runs it, every project is covered by some leg.
-    const legs = wf.jobs.e2e.strategy.matrix.include as { engine: string; projects: string }[];
-    const projects = legs.flatMap((l) => l.projects.split(' ').map((p) => p.replace('--project=', '')));
-    expect(projects.sort()).toEqual(['chromium', 'editor-chromium', 'webkit']);
+    expect(runs).toContain('npm run e2e -- ${{ matrix.args }}');
+    // WebKit is the required engine (ADR 0003). Every project runs completely: WebKit as a list and its inverse,
+    // Chromium + editor as shards 1/2 and 2/2.
+    const args = (wf.jobs.e2e.strategy.matrix.include as { args: string }[]).map((l) => l.args);
+    const list = '--test-list tests/e2e/webkit-own-runner.txt';
+    expect(args).toEqual([
+      `--project=webkit ${list}`,
+      `--project=webkit ${list.replace('--test-list', '--test-list-invert')}`,
+      '--project=chromium --project=editor-chromium --shard=1/2',
+      '--project=chromium --project=editor-chromium --shard=2/2',
+    ]);
+    expect(readFileSync(resolve(root, 'tests/e2e/webkit-own-runner.txt'), 'utf8')).toMatch(/^stories\.spec\.ts$/m);
+  });
+
+  it('ships the builds of the test job: dist and storybook-static replace the Dockerfiles\' build stage', () => {
+    const steps = wf.jobs.publish.steps as { uses?: string; with?: Record<string, unknown> }[];
+    const svc = steps.find((s) => s.uses?.startsWith('docker/build-push-action') && s.with?.context === '.' && !s.with?.file);
+    const sb = steps.find((s) => s.with?.file === 'docker/storybook/Dockerfile');
+    expect(svc?.with?.['build-contexts']).toBe('build=${{ runner.temp }}/service');
+    expect(sb?.with?.['build-contexts']).toBe('build=${{ runner.temp }}/storybook');
+    const dl = steps.filter((s) => s.uses?.startsWith('actions/download-artifact')).map((s) => s.with?.path);
+    expect(dl).toEqual(['${{ runner.temp }}/service/app/dist', '${{ runner.temp }}/storybook/app/storybook-static']);
+    // Both Dockerfiles copy from a stage named `build` at /app/...
+    expect(readFileSync(resolve(root, 'Dockerfile'), 'utf8')).toMatch(/^COPY --from=build \/app\/dist /m);
+    expect(readFileSync(resolve(root, 'docker/storybook/Dockerfile'), 'utf8')).toMatch(/^COPY --from=build \/app\/storybook-static /m);
   });
 
   it('pushes images only from main (a manual run on another branch is a dry run)', () => {

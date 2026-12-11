@@ -32,6 +32,19 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+      - run: npm run build-storybook
+      # publish ships exactly these builds (build-contexts replace the Dockerfiles' own `build` stage), so the
+      # images skip npm ci + build. A local `docker compose build` still runs the full Dockerfile.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist/
+          retention-days: 1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: storybook-static
+          path: storybook-static/
+          retention-days: 1
 
   publish:
     # Gate: nothing is built or published unless typecheck, unit tests, build and the Playwright E2E run are green.
@@ -49,6 +62,15 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+      # Laid out as /app/... so the Dockerfiles' `COPY --from=build /app/...` find them in the named context.
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: ${{ runner.temp }}/service/app/dist
+      - uses: actions/download-artifact@v4
+        with:
+          name: storybook-static
+          path: ${{ runner.temp }}/storybook/app/storybook-static
       - uses: docker/setup-buildx-action@v3
       - uses: docker/login-action@v3
         if: env.PUSH == 'true'
@@ -62,6 +84,7 @@ jobs:
         with:
           context: .
           push: ${{ env.PUSH == 'true' }}
+          build-contexts: build=${{ runner.temp }}/service
           build-args: |
             GIT_SHA=${{ github.sha }}
           tags: |
@@ -75,6 +98,7 @@ jobs:
         with:
           context: .
           file: docker/storybook/Dockerfile
+          build-contexts: build=${{ runner.temp }}/storybook
           push: ${{ env.PUSH == 'true' }}
           tags: |
             ${{ env.STORYBOOK_IMAGE }}:main
@@ -112,18 +136,24 @@ jobs:
           cache-to: type=gha,scope=tts,mode=max
 
   # Playwright E2E (WebKit + Chromium) gates publish: a visibly broken scene must not reach the iPad (ADR 0022 amendment).
-  # Runs alongside test (no needs): both gate publish. One runner per engine, so WebKit and Chromium do not compete
-  # for the same 4 vCPUs (4 WebKit workers on one runner slowed tests 3-4x and timed out); publish waits for both legs.
+  # Runs alongside test (no needs): both gate publish, which waits for every leg. Each engine on its own runners, so
+  # WebKit and Chromium do not compete for the same 4 vCPUs (4 WebKit workers on one runner slowed tests 3-4x and
+  # timed out), and each engine split over two runners. WebKit is split by file (tests/e2e/webkit-own-runner.txt
+  # vs. the rest), because --shard cuts in file order and put all the long WebKit specs on one runner.
   e2e:
-    name: e2e (${{ matrix.engine }})
+    name: e2e (${{ matrix.part }})
     strategy:
       fail-fast: false
       matrix:
         include:
-          - engine: webkit
-            projects: --project=webkit
-          - engine: chromium
-            projects: --project=chromium --project=editor-chromium
+          - part: webkit stories
+            args: --project=webkit --test-list tests/e2e/webkit-own-runner.txt
+          - part: webkit rest
+            args: --project=webkit --test-list-invert tests/e2e/webkit-own-runner.txt
+          - part: chromium 1/2
+            args: --project=chromium --project=editor-chromium --shard=1/2
+          - part: chromium 2/2
+            args: --project=chromium --project=editor-chromium --shard=2/2
     runs-on: ubuntu-latest
     # Official Playwright image: browsers and WebKit system libraries are already inside, so no
     # `playwright install --with-deps` (that apt step took 5 minutes on a slow mirror). The image tag MUST
@@ -140,6 +170,6 @@ jobs:
           cache: npm
       - run: npm ci --ignore-scripts
       # 2 workers per runner; the editor project stays at one worker (playwright.config.ts).
-      - run: npm run e2e -- ${{ matrix.projects }}
+      - run: npm run e2e -- ${{ matrix.args }}
         env:
           PW_WORKERS: 2
