@@ -33,4 +33,4 @@ ADR 0006 umsetzen: `WeatherSource`-Port mit Open-Meteo-Adapter, reine Zuordnung 
 
 ## Notes
 - Attribution steht wie bei adsb.fi im README; eine Info-/About-Ansicht auf dem Display gibt es noch nicht (ADR 0006 nennt sie als Ort).
-- Screenshots / E2E liefen in der Agenten-Umgebung nicht (Chromium-Bibliotheken fehlen); geprüft per Unit-Tests (jsdom).
+- Geprüft mit Unit-Tests, Chromium-E2E (42 grün, neu `tests/e2e/sky-change.spec.ts`) und Screenshots von Storybook und echter App. WebKit-E2E (Pflicht-Engine laut ADR 0003) lief in der Agenten-Umgebung nicht.
