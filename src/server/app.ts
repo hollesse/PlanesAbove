@@ -35,6 +35,8 @@ import { AudioService } from './modules/sky-scene/audio-service';
 import { FakeSpeechSynthesizer } from './modules/sky-scene/fake-speech';
 import { buildSpeechSetup, type SpeechSetup } from './modules/sky-scene/speech-setup';
 import { SkyService } from './modules/sky-scene/sky-service';
+import { OpenMeteoWeatherSource } from './modules/weather/open-meteo';
+import { WeatherService } from './modules/weather/weather-service';
 
 export interface ServiceOptions {
   config: Config;
@@ -144,7 +146,12 @@ export async function startService(o: ServiceOptions): Promise<Service> {
   // Reference photo for the livery editor (ADR 0033 §2, amended): Wikimedia Commons only - Planespotters' 280 px is too small to redraw from, so neither `order` nor `fallback` applies.
   const refSources: PhotoSource[] = mock && !o.fetch ? (driver ? [new ScenarioPhotoSource(driver)] : []) : [mkPhotoSource('commons')];
   const refPhotos = new PhotoService(new PhotoSourceChain(refSources, { clock, log, maxPhotos: pc.maxPhotos, backoffMs: pc.backoffMinutes * 60_000 }), { clock, ttlMs: pc.cacheTtlHours * 3_600_000 });
-  const sky = new SkyService({ config, clock, log, flight, routes, tables, types, sightings, audio, buildId, timeZone: o.timeZone });
+  // Wetterlage (ADR 0006): Open-Meteo only in live mode with weather: auto; mock mode has no network, auto means Klar there.
+  const ws = config.sky.weatherSource;
+  const weather = !mock && config.sky.weather === 'auto'
+    ? new WeatherService({ source: new OpenMeteoWeatherSource({ fetch: fetchFn, userAgent: ua, timeoutMs: ws.timeoutMs }), location: config.location, thresholds: ws, clock, log })
+    : undefined;
+  const sky = new SkyService({ config, clock, log, flight, routes, tables, types, sightings, audio, buildId, timeZone: o.timeZone, weather });
 
   const stopFlightAwareSync = config.sources.route.enabled ? await flightaware?.start() : undefined; // usage sync before the first paid lookup (ADR 0018)
 
@@ -188,7 +195,7 @@ export async function startService(o: ServiceOptions): Promise<Service> {
       if (handleStatsRequest(db, clock.now(), req, res, url)) return;
       if (req.method === 'GET' && url.pathname === '/healthz') {
         const report = evaluateHealth({ now: clock.now(), bootAt, pollIntervalMs: pollMs, flight: sky.health, dbWritable: dbWritable(), lastClientPollAt, clientSilenceMs: config.health.clientSilenceMinutes * 60_000, flightMaxAgeMs: flightMaxAgeMs(config), flightChain: flightChain && { ...flightChain.status(), sources: flightChain.status().sources.map((s) => (s.name === 'adsb-lol' && lolBudget ? { ...s, budget: lolBudget.status() } : s)) } });
-        return json(res, report.status === 'failing' ? 503 : 200, { ...report, photo: photos.status(), buildId, commit, uptimeSeconds: Math.round((clock.now() - bootAt) / 1000) });
+        return json(res, report.status === 'failing' ? 503 : 200, { ...report, photo: photos.status(), ...(weather ? { weather: weather.status() } : {}), buildId, commit, uptimeSeconds: Math.round((clock.now() - bootAt) / 1000) });
       }
       const audioMatch = /^\/audio\/([0-9a-f]+)\.wav$/.exec(url.pathname);
       if (req.method === 'GET' && audioMatch) {
@@ -216,6 +223,8 @@ export async function startService(o: ServiceOptions): Promise<Service> {
   await new Promise<void>((resolve, reject) => { server.once('error', reject); server.listen(config.port, '0.0.0.0', resolve); });
   const port = (server.address() as { port: number }).port;
 
+  await weather?.refresh(); // first weather poll right away (bounded by its timeout), then every pollMinutes
+  const cancelWeather = weather ? scheduler.every(ws.pollMinutes * 60_000, () => weather.refresh()) : undefined;
   await sky.tick(); // first Takt right away, then every pollIntervalSeconds
   const cancel = scheduler.every(pollMs, () => sky.tick());
   log.info('service started', { port, mode: config.mode, buildId, commit, radiusKm: config.radiusKm });
@@ -224,6 +233,7 @@ export async function startService(o: ServiceOptions): Promise<Service> {
     port,
     async stop() {
       cancel();
+      cancelWeather?.();
       stopSnapshot?.();
       stopFlightAwareSync?.();
       await new Promise<void>((r) => server.close(() => r()));

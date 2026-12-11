@@ -4,7 +4,7 @@ import type { PaintedPlaneProps } from '../molecules/painted-plane';
 import { renderInfoBar, type InfoBarProps } from '../organisms/info-bar';
 import { renderSceneHeader } from '../molecules/scene-header';
 import { sampleTransitionData } from '../domain/transition-samples';
-import { skyInk } from '../domain/catalog';
+import { skyId, skyInk, type SkyKey } from '../domain/catalog';
 import { renderSkyLayer, renderStage, type ScreenAspect } from '../templates/screen';
 import { DURATION, type Anim, type BarSpec, type Layer, type PlaneRef, type TransitionData, type TransitionSpec } from './catalog';
 
@@ -77,6 +77,39 @@ export function renderTransitionStage(spec: TransitionSpec, data: TransitionData
   }
   return stage;
 }
+
+/**
+ * Himmelswechsel (Wetter wechselt / Tageszeit wechselt) on any screen: lays the previous sky over the current one and fades it out,
+ * the header cross-fades its Himmel-Tinte when it changes. Works on a settled screen and on a running plane transition alike;
+ * the added layers are paused like every transition layer and start with `playTransition`. Returns false when nothing changed.
+ */
+export function crossfadeSky(stage: HTMLElement, from: SkyKey, to: SkyKey): boolean {
+  if (skyId(from) === skyId(to)) return false;
+  const skyLayers = [...stage.children].filter((c) => c.querySelector(':scope > .pa-sky'));
+  const top = skyLayers[skyLayers.length - 1];
+  if (!top) return false;
+  const old = renderSkyLayer(from);
+  old.dataset.skyFrom = skyId(from);
+  applyAnimation(old, WX_OUT);
+  top.after(old);
+  if (skyInk(from) !== skyInk(to)) {
+    stage.querySelectorAll<HTMLElement>(':scope > .pa-scene-header').forEach((hdr) => {
+      if (hdr.dataset.animName) return; // a transition spec already animates this header
+      const oldHdr = hdr.cloneNode(true) as HTMLElement;
+      const ink = skyInk(from);
+      oldHdr.className = oldHdr.className.replace(/pa-ink-\w+/, `pa-ink-${ink}`).replace(/pa-glow-on-\w+-ink/, `pa-glow-on-${ink}-ink`);
+      oldHdr.dataset.ink = ink;
+      oldHdr.dataset.glow = ink;
+      applyAnimation(oldHdr, WX_OUT);
+      applyAnimation(hdr, WX_IN);
+      hdr.after(oldHdr);
+    });
+  }
+  stage.dataset.skyChange = `${skyId(from)}>${skyId(to)}`;
+  return true;
+}
+const WX_OUT: Anim = { name: 'pa-wx-out', timing: 'ease-in-out' };
+const WX_IN: Anim = { name: 'pa-wx', timing: 'ease-in-out' };
 
 /** Restart every paused animation inside a screen and let it run once. */
 export function playTransition(stage: HTMLElement): void {

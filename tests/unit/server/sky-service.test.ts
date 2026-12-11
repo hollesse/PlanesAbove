@@ -13,7 +13,7 @@ import { ScenarioDriver, ScenarioFlightSource, ScenarioRouteSource, parseScenari
 import { silentLogger } from '../../../src/server/logger';
 
 const HOME = 'location: { lat: 50.05, lon: 8.57 }\nmode: live\n';
-function rig(steps: ScenarioStep[], extraConfig = '') {
+function rig(steps: ScenarioStep[], extraConfig = '', weather?: { current(): 'clear' | 'light' | 'overcast' | 'fog' | 'rain' | 'snow' | 'storm' }) {
   const clock = new FakeClock(Date.parse('2026-10-27T10:00:00Z'));
   const config = parseConfig(HOME + extraConfig);
   const driver = new ScenarioDriver(parseScenario(JSON.stringify({ name: 't', startTime: '2026-10-27T10:00:00Z', steps })), clock, clock.now());
@@ -21,7 +21,7 @@ function rig(steps: ScenarioStep[], extraConfig = '') {
   const svc = new SkyService({
     config, clock, log: silentLogger, flight: new ScenarioFlightSource(driver), tables: defaultTables(), sightings, buildId: 'test', timeZone: 'UTC',
     routes: new RouteService(new ScenarioRouteSource(driver), clock, { ttlMs: 1e9, negativeTtlMs: 1e9 }),
-    audio: new AudioService(new FakeSpeechSynthesizer(), { voice: 'v', render: 'lazy', log: silentLogger }),
+    audio: new AudioService(new FakeSpeechSynthesizer(), { voice: 'v', render: 'lazy', log: silentLogger }), weather,
   });
   return { clock, svc, sightings };
 }
@@ -37,6 +37,15 @@ describe('SkyService Takt', () => {
     await clock.advance(3600_000);
     expect(svc.state().sky.time).toBe('night');
     expect(rig([{ at: 0, planes: [] }], 'sky: { time: night, weather: fog }').svc.state().sky).toEqual({ time: 'night', weather: 'fog' });
+  });
+  it('Himmel: Wetterlage follows the weather service (weather: auto), a pinned Wetterlage wins (ADR 0006)', () => {
+    let now: 'rain' | 'snow' = 'rain';
+    const weather = { current: () => now };
+    const { svc } = rig([{ at: 0, planes: [] }], '', weather);
+    expect(svc.state().sky).toEqual({ time: 'day', weather: 'rain' });
+    now = 'snow';
+    expect(svc.state().sky.weather).toBe('snow');
+    expect(rig([{ at: 0, planes: [] }], 'sky: { weather: fog }', weather).svc.state().sky.weather).toBe('fog');
   });
   it('empty sky: no planes, no recent', async () => {
     const { svc } = rig([{ at: 0, planes: [] }]);

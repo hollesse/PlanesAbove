@@ -1,7 +1,7 @@
 // The thin kiosk client (ADR 0004/0008): polls /api/state, renders the approved design-system screen, narrates on tap,
 // holds the Vorlese-Sperre, recovers by itself. Imports UI only from the design-system barrel (ADR 0002).
 import type { SceneState } from '../../shared/state';
-import { EQUAL_TRANSITIONS, TRANSITION_MS, equalLayoutClass, fitRoutesWhenMounted, playTransition, renderEqualBadgeSlot, renderEqualPlaneSlot, renderPhotoOverlay, renderScreenEqual, renderTransitionStage, type EqualLayout, type ScreenPlane } from '../ui';
+import { EQUAL_TRANSITIONS, TRANSITION_MS, animateSkies, crossfadeSky, equalLayoutClass, fitRoutesWhenMounted, playTransition, renderEqualBadgeSlot, renderEqualPlaneSlot, renderPhotoOverlay, renderScreenEqual, renderTransitionStage, type EqualLayout, type ScreenPlane } from '../ui';
 import type { Photo } from '../ui/domain/photo';
 import { pickTransition } from './transition-plan';
 import { backoffMs, badgeTarget, dayKey, reloadDue, staleSince, tapTarget, toScreenProps } from './logic';
@@ -58,16 +58,19 @@ export function startApp(d: AppDeps): App {
     (d.fetchPhotos ? d.fetchPhotos(p.icao24) : Promise.resolve([] as Photo[])).catch(() => [] as Photo[]).then((photos) => { if (token === photoToken) showOverlay(photos, caption); });
   };
 
-  const render = (): void => {
-    if (!current) return;
+  const render = (): HTMLElement | undefined => {
+    if (!current) return undefined;
     const stale = staleNow(current);
     const stage = renderScreenEqual({ ...toScreenProps(current, stale), layout: LAYOUT });
+    animateSkies(stage, d.now().getTime()); // Himmel in Bewegung: phase from the clock, so a re-render never jumps
     mount(stage);
     fitRoutesWhenMounted(stage);
     d.root.dataset.stale = stale ? 'true' : 'false';
     d.root.dataset.planes = current.planes.map((p) => p.icao24).join(',');
     d.root.dataset.state = stage.dataset.state ?? '';
     d.root.dataset.transition = '';
+    d.root.dataset.sky = `${current.sky.time}-${current.sky.weather}`;
+    return stage;
   };
 
   // Übergang-Sperre (ADR 0020): a plane transition is never interrupted; the newest state is buffered until it ends.
@@ -78,11 +81,22 @@ export function startApp(d: AppDeps): App {
     current = s;
     const id = pickTransition(prev?.planes, s.planes);
     const spec = EQUAL_TRANSITIONS.find((t) => t.id === id);
-    if (!prev || !spec) { render(); return; }
+    if (!prev || !spec) {
+      const stage = render();
+      // Himmelswechsel without a plane transition: the old sky fades out over the new one, guarded by the Übergang-Sperre.
+      if (prev && stage && crossfadeSky(stage, prev.sky, s.sky)) {
+        playTransition(stage);
+        d.root.dataset.transition = 'sky';
+        uebergangSperre.lock(TRANSITION_MS + 300);
+      }
+      return;
+    }
     const toScreen = (planes: SceneState['planes']): ScreenPlane[] => planes.map((p) => ({ plane: { type: p.plane.type, livery: p.plane.livery }, flight: p.flight }));
     const stale = staleNow(s);
     const stage = renderTransitionStage(spec, { from: toScreen(prev.planes), to: toScreen(s.planes), sky: s.sky, place: s.place, clock: s.clock, stale, recent: { from: prev.recent, to: s.recent } }, undefined, EQUAL_SLOTS);
     stage.className += ` ${equalLayoutClass(LAYOUT)}`;
+    crossfadeSky(stage, prev.sky, s.sky); // a sky change during a plane transition fades along with it
+    animateSkies(stage, d.now().getTime());
     mount(stage);
     fitRoutesWhenMounted(stage);
     playTransition(stage);
@@ -90,6 +104,7 @@ export function startApp(d: AppDeps): App {
     d.root.dataset.planes = s.planes.map((p) => p.icao24).join(',');
     d.root.dataset.state = stage.dataset.state ?? '';
     d.root.dataset.transition = spec.id;
+    d.root.dataset.sky = `${s.sky.time}-${s.sky.weather}`;
     uebergangSperre.lock(TRANSITION_MS + 300);
   };
   const uebergangSperre = new VorleseSperre<SceneState>(show, d.timers);

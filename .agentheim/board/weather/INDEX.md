@@ -12,7 +12,7 @@ Catalog of this bounded context's tasks by status.
 <!-- task-counts:start -->
 - **Backlog:** 0
 - **Todo:** 0
-- **Doing:** 0
+- **Doing:** 1
 - **Done:** 1
 <!-- task-counts:end -->
 
@@ -22,6 +22,7 @@ Catalog of this bounded context's tasks by status.
 
 ### Doing
 <!-- doing-list:start -->
+- **weather-m4h7s** — Wetterlage live von Open-Meteo: Himmel wechselt auch mit dem Wetter (feature) — `doing/weather-m4h7s-wetterlage-live-von-open-meteo.md`
 <!-- doing-list:end -->
 
 ### Done (most recent first; older entries kept for prior-art search)
