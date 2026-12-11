@@ -6,7 +6,7 @@ import { renderTransition } from '../../src/client/ui/transitions/player';
 import { renderEqualBadgeSlot, renderEqualPlaneSlot, renderSceneLayerEqual } from '../../src/client/ui/organisms/scene-layer-equal';
 import { sampleTransitionData } from '../../src/client/ui/domain/transition-samples';
 import { retypeData } from '../../src/client/ui/stories/equal-helpers';
-import { NARROWBODY_FILL, PLANE_SIZE, planeBox } from '../../src/client/ui/domain/plane-size';
+import { NARROWBODY_FILL, PLANE_SIZE, badgeAnchor, planeBox } from '../../src/client/ui/domain/plane-size';
 import { readFileSync } from 'node:fs';
 import * as scene from '../../src/client/ui/stories/scene-equal.stories';
 import * as trans from '../../src/client/ui/stories/transitions-equal.stories';
@@ -103,9 +103,31 @@ describe('Entwurf: zwei Flugzeuge gleich groß (design-system-pyheh)', () => {
       expect(a.style.getPropertyValue('--pa-eq-w')).toBe(b.style.getPropertyValue('--pa-eq-w'));
       expect(a.style.getPropertyValue('--pa-eq-w')).not.toBe(renderEqualPlaneSlot('one', { type: 'glider' }).style.getPropertyValue('--pa-eq-w'));
     });
-    it('the flight-direction stagger: slot two (nose side, front) sits lower than slot one', () => {
-      const m = /--pa-eq-t1: ([\d.]+)cqw;\s*--pa-eq-t2: ([\d.]+)cqw/.exec(css.match(/\.pa-eq-staggered \{([^}]*)\}/)![1])!;
-      expect(Number(m[2])).toBeGreaterThan(Number(m[1]));
+    it('the flight-direction stagger: slot one hangs from the top, slot two (nose side, front) from the info bar (69 %)', () => {
+      const r = css.match(/\.pa-eq-staggered \{([^}]*)\}/)![1];
+      expect(r).toMatch(/--pa-eq-t1: [\d.]+cqw;/);
+      expect(r).toMatch(/--pa-eq-t2: calc\(69% - [\d.]+cqw\);/);
+    });
+    it('the badge anchor sits above the cockpit: on the front part of the drawn plane, above its vertical middle', () => {
+      for (const t of PLANE_TYPE_IDS) {
+        const s = PLANE_SIZE[t];
+        const { width, marginLeft } = planeBox(t);
+        const left = marginLeft + ((s.x - s.vbX) / s.vbW) * width;
+        const right = left + (width * s.drawn) / s.vbW;
+        const a = badgeAnchor(t);
+        expect(a.x, t).toBeGreaterThan(left + 0.5 * (right - left));
+        expect(a.x, t).toBeLessThan(right);
+        expect(a.y, t).toBeGreaterThan(0);
+        expect(a.y, t).toBeLessThan(0.6);
+      }
+    });
+    it('the badge slot carries the cockpit anchor of its plane as CSS variables', () => {
+      const el = renderEqualBadgeSlot(2, { type: 'widebody' });
+      expect(Number(el.style.getPropertyValue('--pa-eq-bx'))).toBeCloseTo(badgeAnchor('widebody').x, 3);
+      expect(Number(el.style.getPropertyValue('--pa-eq-by'))).toBeCloseTo(badgeAnchor('widebody').y, 3);
+      expect(renderEqualBadgeSlot(1).getAttribute('style')).toBeNull();
+      const layer = renderSceneLayerEqual({ planes: [{ type: 'glider' }, { type: 'double-decker' }], layout: 'versetzt' });
+      expect((layer.querySelector('.pa-badge-slot-eq-one') as HTMLElement).style.getPropertyValue('--pa-eq-bx')).toBe(badgeAnchor('glider').x.toFixed(4));
     });
   });
 });

@@ -16,7 +16,9 @@ for (const aspect of ['4:3', '5:3']) {
       const one = await box(page.locator('.pa-slot-eq-one'));
       const two = await box(page.locator('.pa-slot-eq-two'));
       expect(Math.abs(one.w - two.w)).toBeLessThanOrEqual(1);
-      for (const sel of ['.pa-slot-eq-one', '.pa-slot-eq-two', '.pa-badge-slot-eq-one', '.pa-badge-slot-eq-two']) {
+      // versetzt: the slots may reach past the screen edge (sky-scene, Plakette ueber dem Cockpit); what must stay in the sky is the plane itself.
+      const inner = layout === 'versetzt' ? ['.pa-slot-eq-one > .pa-plane', '.pa-slot-eq-two > .pa-plane'] : ['.pa-slot-eq-one', '.pa-slot-eq-two'];
+      for (const sel of [...inner, '.pa-badge-slot-eq-one', '.pa-badge-slot-eq-two']) {
         const b = await box(page.locator(sel));
         expect(b.l, sel).toBeGreaterThanOrEqual(stage.l);
         expect(b.r, sel).toBeLessThanOrEqual(stage.r);
