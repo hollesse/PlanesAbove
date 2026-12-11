@@ -1,11 +1,11 @@
 ---
 id: weather-m4h7s
 title: Wetterlage live von Open-Meteo - der Himmel wechselt nicht nur mit der Tageszeit, sondern auch mit dem Wetter
-status: doing
+status: done
 type: feature
 context: weather
 created: 2026-12-11
-completed:
+completed: 2026-12-11
 depends_on: [weather-yttgx]
 blocks: []
 tags: [weather, sky, data-source]
@@ -30,7 +30,7 @@ ADR 0006 umsetzen: `WeatherSource`-Port mit Open-Meteo-Adapter, reine Zuordnung 
 - [x] Himmel in Bewegung: Wolken, Stratus und Nebel ziehen, Regen und Schnee fallen, Sterne funkeln, Gewitter blitzt (`atoms/sky-motion.ts`, `styles/sky-motion.css`, Story `Atoms/Himmel in Bewegung`). Phase aus der Uhr, damit der Voll-Render je Poll nichts springen lässt; `prefers-reduced-motion` schaltet ab.
 - [x] Himmelswechsel (Wetter oder Tageszeit) blendet in 5 s über: alter Himmel und alte Kopfzeilen-Tinte blenden aus (`crossfadeSky`), unter der Übergang-Sperre; fällt er mit einem Flugzeugwechsel zusammen, läuft er in dessen Übergang mit.
 - [x] Rückmeldung 2026-12-11 umgesetzt („Übergänge komisch, Regen muss von oben aufhören, Wolken springen hin und her“): Himmelswechsel Teil für Teil statt Bild über Bild (`mergeSkyChange`); Regen fällt Tropfen für Tropfen und hört von oben her auf / setzt von oben ein, bei Regen → Gewitter ohne Pause; Ursache des Springens behoben: hin- und herpendelnde Animationen bekamen beim Neu-Aufbau (alle 10 s) nur die halbe Phase, jede zweite Hälfte sprang an die gespiegelte Stelle.
-- [ ] Abnahme durch den Betreiber: Storybook und iPad (Bewegung und Wechsel sichtbar, iPad bleibt flüssig).
+- [x] Abnahme durch den Betreiber am 2026-12-11 auf dem iPad (`?himmel=rundgang`): „super, abgenommen“.
 
 ## Notes
 - Attribution steht wie bei adsb.fi im README; eine Info-/About-Ansicht auf dem Display gibt es noch nicht (ADR 0006 nennt sie als Ort).

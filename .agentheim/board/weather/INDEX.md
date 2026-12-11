@@ -12,8 +12,8 @@ Catalog of this bounded context's tasks by status.
 <!-- task-counts:start -->
 - **Backlog:** 0
 - **Todo:** 0
-- **Doing:** 1
-- **Done:** 1
+- **Doing:** 0
+- **Done:** 2
 <!-- task-counts:end -->
 
 ### Todo
@@ -22,11 +22,11 @@ Catalog of this bounded context's tasks by status.
 
 ### Doing
 <!-- doing-list:start -->
-- **weather-m4h7s** — Wetterlage live von Open-Meteo: Himmel wechselt auch mit dem Wetter (feature) — `doing/weather-m4h7s-wetterlage-live-von-open-meteo.md`
 <!-- doing-list:end -->
 
 ### Done (most recent first; older entries kept for prior-art search)
 <!-- done-list:start -->
+- **weather-m4h7s** — Wetterlage live von Open-Meteo: Himmel wechselt auch mit dem Wetter (feature) — `done/weather-m4h7s-wetterlage-live-von-open-meteo.md`
 - **weather-yttgx** — Decide weather and sun position: Open-Meteo for Wetterlage, locally computed sun for Tageszeit (decision) — `done/weather-yttgx-weather-and-sun-source.md`
 <!-- done-list:end -->
 
