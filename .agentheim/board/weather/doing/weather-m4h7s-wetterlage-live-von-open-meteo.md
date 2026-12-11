@@ -27,8 +27,10 @@ ADR 0006 umsetzen: `WeatherSource`-Port mit Open-Meteo-Adapter, reine Zuordnung 
 - [x] Feste Wetterlage fragt Open-Meteo nie; Mock-Modus ohne Netz (auto = Klar).
 - [x] Contract-Test gegen echte Open-Meteo-Antwort (Fixture vom 2026-12-11).
 - [x] README nennt Quelle, Zuordnung, Konfiguration und Attribution (CC BY 4.0).
-- [ ] Abnahme durch den Betreiber auf dem iPad (Wetterwechsel sichtbar).
+- [x] Himmel in Bewegung: Wolken, Stratus und Nebel ziehen, Regen und Schnee fallen, Sterne funkeln, Gewitter blitzt (`atoms/sky-motion.ts`, `styles/sky-motion.css`, Story `Atoms/Himmel in Bewegung`). Phase aus der Uhr, damit der Voll-Render je Poll nichts springen lässt; `prefers-reduced-motion` schaltet ab.
+- [x] Himmelswechsel (Wetter oder Tageszeit) blendet in 5 s über: alter Himmel und alte Kopfzeilen-Tinte blenden aus (`crossfadeSky`), unter der Übergang-Sperre; fällt er mit einem Flugzeugwechsel zusammen, läuft er in dessen Übergang mit.
+- [ ] Abnahme durch den Betreiber: Storybook und iPad (Bewegung und Wechsel sichtbar, iPad bleibt flüssig).
 
 ## Notes
 - Attribution steht wie bei adsb.fi im README; eine Info-/About-Ansicht auf dem Display gibt es noch nicht (ADR 0006 nennt sie als Ort).
-- Wetterwechsel wird wie bisher jede reine Himmel-Änderung als harter Voll-Render gezeigt, keine eigene Übergangsanimation.
+- Screenshots / E2E liefen in der Agenten-Umgebung nicht (Chromium-Bibliotheken fehlen); geprüft per Unit-Tests (jsdom).

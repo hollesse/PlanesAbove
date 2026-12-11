@@ -1,0 +1,22 @@
+/* Himmel in Bewegung (atoms/sky-motion.ts): only active on skies with .pa-sky-motion. Translate units are SVG user units. */
+.pa-sky-motion { position: relative; }
+.pa-sky-motion .pa-drift { animation: pa-drift 90s ease-in-out infinite alternate; will-change: transform; }
+.pa-sky-motion .pa-fall { animation: pa-fall 1s linear infinite; will-change: transform; }
+.pa-sky-motion .pa-sway { animation: pa-sway 6s ease-in-out infinite alternate; }
+.pa-sky-motion .star { animation: pa-twinkle 4s ease-in-out infinite alternate; }
+.pa-sky-motion .lightning { opacity: 0; animation: pa-bolt 11s linear infinite; }
+.pa-sky-flash { position: absolute; inset: 0; pointer-events: none; background: #E8EEFF; opacity: 0; animation: pa-flash 11s linear infinite; }
+
+@keyframes pa-drift { from { transform: translateX(0); } to { transform: translateX(var(--pa-drift-x, 40px)); } }
+@keyframes pa-fall { from { transform: translate(0, 0); } to { transform: translate(var(--pa-fall-dx, 0px), var(--pa-fall-dy, 1000px)); } }
+@keyframes pa-sway { from { transform: translateX(-14px); } to { transform: translateX(14px); } }
+@keyframes pa-twinkle { from { opacity: 1; } to { opacity: 0.3; } }
+/* One double flicker per period: bolt visible ~0.4 s, the sky flashes with it. */
+@keyframes pa-bolt { 0%, 70% { opacity: 0; } 70.5%, 72% { opacity: 1; } 72.5%, 73.5% { opacity: 0.2; } 74%, 75.5% { opacity: 1; } 77%, 100% { opacity: 0; } }
+@keyframes pa-flash { 0%, 70% { opacity: 0; } 70.5% { opacity: 0.45; } 72.5% { opacity: 0.05; } 74% { opacity: 0.35; } 78%, 100% { opacity: 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .pa-sky-motion .pa-drift, .pa-sky-motion .pa-fall, .pa-sky-motion .pa-sway, .pa-sky-motion .star { animation: none; }
+  .pa-sky-motion .lightning { animation: none; opacity: 1; }
+  .pa-sky-flash { display: none; }
+}

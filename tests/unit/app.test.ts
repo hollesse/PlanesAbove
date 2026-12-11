@@ -100,6 +100,39 @@ describe('startApp (client composition)', () => {
     expect(r.reloads()).toBeGreaterThanOrEqual(1);
   });
 
+  describe('Himmel: Bewegung und Himmelswechsel', () => {
+    const TR = 5000 + 300;
+    it('the sky moves on every render (rain falls), and an unchanged sky never cross-fades', async () => {
+      const r = rig(state(['a'], { sky: { time: 'day', weather: 'rain' } })); await r.flush();
+      expect(r.root.querySelector('.pa-sky.pa-sky-motion .pa-fall')).toBeTruthy();
+      expect(r.root.dataset.sky).toBe('day-rain');
+      await r.app.pollNow();
+      expect(r.root.dataset.transition).toBe('');
+      expect(r.root.querySelector('[data-sky-from]')).toBeNull();
+    });
+    it('weather change without plane change: the old sky fades out over the new one, then the settled screen', async () => {
+      const r = rig(state(['a'])); await r.flush();
+      r.set(state(['a'], { sky: { time: 'day', weather: 'storm' } })); await r.app.pollNow();
+      expect(r.root.dataset.transition).toBe('sky');
+      expect(r.root.dataset.sky).toBe('day-storm');
+      const old = r.root.querySelector<HTMLElement>('[data-sky-from="day-clear"]')!;
+      expect(old.dataset.animName).toBe('pa-wx-out');
+      expect(r.root.querySelector('.pa-sky-flash')).toBeTruthy(); // the storm sky flashes
+      expect(r.root.querySelectorAll('.pa-scene-header')).toHaveLength(2); // dark -> light ink cross-fades
+      expect(r.app.uebergangSperre.locked).toBe(true);
+      await r.advance(TR);
+      expect(r.root.dataset.transition).toBe('');
+      expect(r.root.querySelector('[data-sky-from]')).toBeNull();
+      expect(r.root.querySelectorAll('.pa-scene-header')).toHaveLength(1);
+    });
+    it('a sky change together with a plane change fades inside the plane transition', async () => {
+      const r = rig(state(['a'])); await r.flush();
+      r.set(state(['a', 'b'], { sky: { time: 'dusk', weather: 'clear' } })); await r.app.pollNow();
+      expect(r.root.dataset.transition).toBe('one-to-two');
+      expect(r.root.querySelector('[data-sky-from="day-clear"]')).toBeTruthy();
+    });
+  });
+
   describe('Übergang-Sperre (ADR 0020)', () => {
     const TR = 5000 + 300;
     it('first poll renders without transition; [a]->[a,b] starts one-to-two with data-planes at once', async () => {

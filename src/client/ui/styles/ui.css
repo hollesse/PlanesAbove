@@ -1,5 +1,6 @@
 @import './tokens.css';
 @import './transitions.css';
+@import './sky-motion.css';
 
 .pa-root { font-family: var(--pa-font-mono); color: var(--pa-ink); }
 
