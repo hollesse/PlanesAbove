@@ -20,10 +20,24 @@ describe('deploy workflow (ADR 0022)', () => {
     expect(wf.jobs.publish.permissions.packages).toBe('write');
   });
 
-  it('makes e2e a blocking gate before publish (ADR 0022 amendment 2026-10-28)', () => {
-    expect(wf.jobs.e2e.needs).toBe('test');
+  it('makes e2e a blocking gate before publish (ADR 0022 amendment 2026-10-28), running alongside test', () => {
+    expect(wf.jobs.e2e.needs).toBeUndefined(); // parallel to test; publish waits for both
     expect(wf.jobs.e2e['continue-on-error']).toBeUndefined();
-    expect(wf.jobs.e2e.steps.map((s: { run?: string }) => s.run).filter(Boolean)).toContain('npm run e2e');
+    const runs = wf.jobs.e2e.steps.map((s: { run?: string }) => s.run).filter(Boolean);
+    expect(runs).toContain('npm run e2e -- ${{ matrix.projects }}');
+    // WebKit is the required engine (ADR 0003): one matrix leg runs it, every project is covered by some leg.
+    const legs = wf.jobs.e2e.strategy.matrix.include as { engine: string; projects: string }[];
+    const projects = legs.flatMap((l) => l.projects.split(' ').map((p) => p.replace('--project=', '')));
+    expect(projects.sort()).toEqual(['chromium', 'editor-chromium', 'webkit']);
+  });
+
+  it('pushes images only from main (a manual run on another branch is a dry run)', () => {
+    expect(wf.jobs.publish.env.PUSH).toBe("${{ github.ref == 'refs/heads/main' }}");
+    const steps = wf.jobs.publish.steps as { uses?: string; with?: Record<string, unknown>; if?: string }[];
+    const builds = steps.filter((s) => s.uses?.startsWith('docker/build-push-action'));
+    expect(builds.length).toBe(3);
+    for (const b of builds) expect(b.with?.push).toBe("${{ env.PUSH == 'true' }}");
+    expect(steps.find((s) => s.uses?.startsWith('docker/login-action'))?.if).toBe("env.PUSH == 'true'");
   });
 
   it('builds Piper only on a push-range change, force_tts or a missing image', () => {
