@@ -104,19 +104,20 @@ describe('startApp (client composition)', () => {
     const TR = 5000 + 300;
     it('the sky moves on every render (rain falls), and an unchanged sky never cross-fades', async () => {
       const r = rig(state(['a'], { sky: { time: 'day', weather: 'rain' } })); await r.flush();
-      expect(r.root.querySelector('.pa-sky.pa-sky-motion .pa-fall')).toBeTruthy();
+      expect(r.root.querySelector('.pa-sky.pa-sky-motion .rain line')).toBeTruthy();
       expect(r.root.dataset.sky).toBe('day-rain');
       await r.app.pollNow();
       expect(r.root.dataset.transition).toBe('');
       expect(r.root.querySelector('[data-sky-from]')).toBeNull();
     });
-    it('weather change without plane change: the old sky fades out over the new one, then the settled screen', async () => {
+    it('weather change without plane change: the sky changes part by part, then the settled screen', async () => {
       const r = rig(state(['a'])); await r.flush();
       r.set(state(['a'], { sky: { time: 'day', weather: 'storm' } })); await r.app.pollNow();
       expect(r.root.dataset.transition).toBe('sky');
       expect(r.root.dataset.sky).toBe('day-storm');
-      const old = r.root.querySelector<HTMLElement>('[data-sky-from="day-clear"]')!;
-      expect(old.dataset.animName).toBe('pa-wx-out');
+      expect(r.root.querySelector('.pa-sky[data-sky-from="day-clear"] .pa-sky-bg-old')).toBeTruthy(); // the old sky merges in part by part
+      expect(r.root.querySelectorAll('.pa-sky')).toHaveLength(1);
+      expect(r.root.querySelectorAll('.pa-precip-in line')).toHaveLength(80); // the storm's rain starts drop by drop
       expect(r.root.querySelector('.pa-sky-flash')).toBeTruthy(); // the storm sky flashes
       expect(r.root.querySelectorAll('.pa-scene-header')).toHaveLength(2); // dark -> light ink cross-fades
       expect(r.app.uebergangSperre.locked).toBe(true);

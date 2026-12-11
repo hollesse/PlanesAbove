@@ -58,10 +58,12 @@ export function startApp(d: AppDeps): App {
     (d.fetchPhotos ? d.fetchPhotos(p.icao24) : Promise.resolve([] as Photo[])).catch(() => [] as Photo[]).then((photos) => { if (token === photoToken) showOverlay(photos, caption); });
   };
 
-  const render = (): HTMLElement | undefined => {
-    if (!current) return undefined;
+  /** Full render of `current`. With `skyFrom`, the sky changes from that one (Himmelswechsel); returns whether it does. */
+  const render = (skyFrom?: SceneState['sky']): boolean => {
+    if (!current) return false;
     const stale = staleNow(current);
     const stage = renderScreenEqual({ ...toScreenProps(current, stale), layout: LAYOUT });
+    const changing = skyFrom !== undefined && crossfadeSky(stage, skyFrom, current.sky, d.now().getTime());
     animateSkies(stage, d.now().getTime()); // Himmel in Bewegung: phase from the clock, so a re-render never jumps
     mount(stage);
     fitRoutesWhenMounted(stage);
@@ -70,7 +72,8 @@ export function startApp(d: AppDeps): App {
     d.root.dataset.state = stage.dataset.state ?? '';
     d.root.dataset.transition = '';
     d.root.dataset.sky = `${current.sky.time}-${current.sky.weather}`;
-    return stage;
+    if (changing) playTransition(stage);
+    return changing;
   };
 
   // Übergang-Sperre (ADR 0020): a plane transition is never interrupted; the newest state is buffered until it ends.
@@ -82,10 +85,8 @@ export function startApp(d: AppDeps): App {
     const id = pickTransition(prev?.planes, s.planes);
     const spec = EQUAL_TRANSITIONS.find((t) => t.id === id);
     if (!prev || !spec) {
-      const stage = render();
-      // Himmelswechsel without a plane transition: the old sky fades out over the new one, guarded by the Übergang-Sperre.
-      if (prev && stage && crossfadeSky(stage, prev.sky, s.sky)) {
-        playTransition(stage);
+      // Himmelswechsel without a plane transition: the sky changes part by part, guarded by the Übergang-Sperre.
+      if (render(prev?.sky)) {
         d.root.dataset.transition = 'sky';
         uebergangSperre.lock(TRANSITION_MS + 300);
       }
@@ -95,7 +96,7 @@ export function startApp(d: AppDeps): App {
     const stale = staleNow(s);
     const stage = renderTransitionStage(spec, { from: toScreen(prev.planes), to: toScreen(s.planes), sky: s.sky, place: s.place, clock: s.clock, stale, recent: { from: prev.recent, to: s.recent } }, undefined, EQUAL_SLOTS);
     stage.className += ` ${equalLayoutClass(LAYOUT)}`;
-    crossfadeSky(stage, prev.sky, s.sky); // a sky change during a plane transition fades along with it
+    crossfadeSky(stage, prev.sky, s.sky, d.now().getTime()); // a sky change during a plane transition fades along with it
     animateSkies(stage, d.now().getTime());
     mount(stage);
     fitRoutesWhenMounted(stage);

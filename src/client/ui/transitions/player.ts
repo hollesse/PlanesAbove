@@ -5,6 +5,7 @@ import { renderInfoBar, type InfoBarProps } from '../organisms/info-bar';
 import { renderSceneHeader } from '../molecules/scene-header';
 import { sampleTransitionData } from '../domain/transition-samples';
 import { skyId, skyInk, type SkyKey } from '../domain/catalog';
+import { mergeSkyChange } from '../atoms/sky-motion';
 import { renderSkyLayer, renderStage, type ScreenAspect } from '../templates/screen';
 import { DURATION, type Anim, type BarSpec, type Layer, type PlaneRef, type TransitionData, type TransitionSpec } from './catalog';
 
@@ -79,19 +80,16 @@ export function renderTransitionStage(spec: TransitionSpec, data: TransitionData
 }
 
 /**
- * Himmelswechsel (Wetter wechselt / Tageszeit wechselt) on any screen: lays the previous sky over the current one and fades it out,
- * the header cross-fades its Himmel-Tinte when it changes. Works on a settled screen and on a running plane transition alike;
- * the added layers are paused like every transition layer and start with `playTransition`. Returns false when nothing changed.
+ * Himmelswechsel (Wetter wechselt / Tageszeit wechselt) on any screen: merges the previous sky into the shown one part by part
+ * (atoms/sky-motion mergeSkyChange: colour cross-fades, clouds blow out/in, rain stops from the top), and the header cross-fades
+ * its Himmel-Tinte when it changes. Works on a settled screen and on a running plane transition alike. Call animateSkies after it
+ * and playTransition for the header. Returns false when nothing changed.
  */
-export function crossfadeSky(stage: HTMLElement, from: SkyKey, to: SkyKey): boolean {
+export function crossfadeSky(stage: HTMLElement, from: SkyKey, to: SkyKey, nowMs: number = Date.now()): boolean {
   if (skyId(from) === skyId(to)) return false;
-  const skyLayers = [...stage.children].filter((c) => c.querySelector(':scope > .pa-sky'));
-  const top = skyLayers[skyLayers.length - 1];
-  if (!top) return false;
-  const old = renderSkyLayer(from);
-  old.dataset.skyFrom = skyId(from);
-  applyAnimation(old, WX_OUT);
-  top.after(old);
+  const skies = [...stage.querySelectorAll<HTMLElement>(':scope > .pa-layer > .pa-sky')];
+  const top = skies[skies.length - 1];
+  if (!top || !mergeSkyChange(top, from, nowMs)) return false;
   if (skyInk(from) !== skyInk(to)) {
     stage.querySelectorAll<HTMLElement>(':scope > .pa-scene-header').forEach((hdr) => {
       if (hdr.dataset.animName) return; // a transition spec already animates this header

@@ -5,6 +5,7 @@
 .pa-sky-motion .pa-sway { animation: pa-sway 6s ease-in-out infinite alternate; }
 .pa-sky-motion .star { animation: pa-twinkle 4s ease-in-out infinite alternate; }
 .pa-sky-motion .lightning { opacity: 0; animation: pa-bolt 11s linear infinite; }
+.pa-sky-motion line { will-change: transform; }
 .pa-sky-flash { position: absolute; inset: 0; pointer-events: none; background: #E8EEFF; opacity: 0; animation: pa-flash 11s linear infinite; }
 
 @keyframes pa-drift { from { transform: translateX(0); } to { transform: translateX(var(--pa-drift-x, 40px)); } }
@@ -15,8 +16,24 @@
 @keyframes pa-bolt { 0%, 70% { opacity: 0; } 70.5%, 72% { opacity: 1; } 72.5%, 73.5% { opacity: 0.2; } 74%, 75.5% { opacity: 1; } 77%, 100% { opacity: 0; } }
 @keyframes pa-flash { 0%, 70% { opacity: 0; } 70.5% { opacity: 0.45; } 72.5% { opacity: 0.05; } 74% { opacity: 0.35; } 78%, 100% { opacity: 0; } }
 
+/* Rain: each drop falls on its own loop from just above the sky to just below it. */
+@keyframes pa-drop { from { transform: translate(0, 0); } to { transform: translate(var(--pa-drop-dx, -300px), var(--pa-drop-dy, 1160px)); } }
+@keyframes pa-flake-out { from { opacity: 1; } to { opacity: 0; } }
+@keyframes pa-flake-in { from { opacity: 0; } to { opacity: 1; } }
+
+/* Himmelswechsel (mergeSkyChange), 5 s like every transition: colour cross-fades, clouds blow out to the right and in from the left. */
+.pa-sky-motion .pa-sky-bg-in { animation: pa-sky-fade-in 5s ease-in-out both; }
+.pa-sky-motion .pa-cloud-out { animation: pa-cloud-out 5s cubic-bezier(.45,0,.75,.6) both; }
+.pa-sky-motion .pa-cloud-in { animation: pa-cloud-in 5s cubic-bezier(.25,.4,.35,1) both; }
+.pa-sky-motion .pa-cloud-recolour { animation: pa-sky-fade-out 4s ease-in-out both; }
+@keyframes pa-sky-fade-in { 0%, 10% { opacity: 0; } 90%, 100% { opacity: 1; } }
+@keyframes pa-sky-fade-out { 0%, 10% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes pa-cloud-out { 0% { transform: translateX(0); opacity: 1; } 30% { opacity: 1; } 100% { transform: translateX(700px); opacity: 0; } }
+@keyframes pa-cloud-in { 0% { transform: translateX(-700px); opacity: 0; } 70% { opacity: 1; } 100% { transform: translateX(0); opacity: 1; } }
+
 @media (prefers-reduced-motion: reduce) {
-  .pa-sky-motion .pa-drift, .pa-sky-motion .pa-fall, .pa-sky-motion .pa-sway, .pa-sky-motion .star { animation: none; }
+  .pa-sky-motion .pa-drift, .pa-sky-motion .pa-fall, .pa-sky-motion .pa-sway, .pa-sky-motion .star, .pa-sky-motion line { animation: none !important; }
+  .pa-sky-motion .pa-cloud-out, .pa-sky-motion .pa-cloud-in, .pa-sky-motion .pa-cloud-recolour, .pa-sky-motion .pa-sky-bg-in, .pa-sky-motion circle { animation-duration: 0.01s !important; animation-delay: 0s !important; }
   .pa-sky-motion .lightning { animation: none; opacity: 1; }
   .pa-sky-flash { display: none; }
 }
