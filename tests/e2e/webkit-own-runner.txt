@@ -1,0 +1,3 @@
+# CI (deploy.yml): these WebKit spec files run on their own runner, all others on a second one (--test-list-invert),
+# so a new spec file is always covered. stories.spec.ts alone takes about as long as all other WebKit specs together.
+stories.spec.ts

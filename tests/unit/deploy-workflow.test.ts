@@ -24,13 +24,18 @@ describe('deploy workflow (ADR 0022)', () => {
     expect(wf.jobs.e2e.needs).toBeUndefined(); // parallel to test; publish waits for both
     expect(wf.jobs.e2e['continue-on-error']).toBeUndefined();
     const runs = wf.jobs.e2e.steps.map((s: { run?: string }) => s.run).filter(Boolean);
-    expect(runs).toContain('npm run e2e -- ${{ matrix.projects }} --shard=${{ matrix.shard }}/2');
-    expect(wf.jobs.e2e.strategy.matrix.shard).toEqual([1, 2]);
-    // WebKit is the required engine (ADR 0003): one engine runs it, every project is covered by some engine.
-    expect(wf.jobs.e2e.strategy.matrix.engine).toEqual(['webkit', 'chromium']);
-    const legs = wf.jobs.e2e.strategy.matrix.include as { engine: string; projects: string }[];
-    const projects = legs.flatMap((l) => l.projects.split(' ').map((p) => p.replace('--project=', '')));
-    expect(projects.sort()).toEqual(['chromium', 'editor-chromium', 'webkit']);
+    expect(runs).toContain('npm run e2e -- ${{ matrix.args }}');
+    // WebKit is the required engine (ADR 0003). Every project runs completely: WebKit as a list and its inverse,
+    // Chromium + editor as shards 1/2 and 2/2.
+    const args = (wf.jobs.e2e.strategy.matrix.include as { args: string }[]).map((l) => l.args);
+    const list = '--test-list tests/e2e/webkit-own-runner.txt';
+    expect(args).toEqual([
+      `--project=webkit ${list}`,
+      `--project=webkit ${list.replace('--test-list', '--test-list-invert')}`,
+      '--project=chromium --project=editor-chromium --shard=1/2',
+      '--project=chromium --project=editor-chromium --shard=2/2',
+    ]);
+    expect(readFileSync(resolve(root, 'tests/e2e/webkit-own-runner.txt'), 'utf8')).toMatch(/^stories\.spec\.ts$/m);
   });
 
   it('ships the builds of the test job: dist and storybook-static replace the Dockerfiles\' build stage', () => {
