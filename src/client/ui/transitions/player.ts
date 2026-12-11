@@ -9,7 +9,7 @@ import { renderSkyLayer, renderStage, type ScreenAspect } from '../templates/scr
 import { DURATION, type Anim, type BarSpec, type Layer, type PlaneRef, type TransitionData, type TransitionSpec } from './catalog';
 
 /** How plane and badge slots are rendered; default = the live layout (pa-slot-*), the equal-slot draft passes its own. */
-export interface SlotRenderers { plane: (slot: PlaneSlot, plane: PaintedPlaneProps) => HTMLElement; badge: (n: 1 | 2) => HTMLElement }
+export interface SlotRenderers { plane: (slot: PlaneSlot, plane: PaintedPlaneProps) => HTMLElement; badge: (n: 1 | 2, plane?: PaintedPlaneProps) => HTMLElement }
 const STANDARD_SLOTS: SlotRenderers = { plane: renderPlaneSlot, badge: renderBadgeSlot };
 
 const planeOf = (d: TransitionData, r: PlaneRef) => d[r.side][r.index];
@@ -49,7 +49,7 @@ function buildLayer(layer: Layer, data: TransitionData, slots: SlotRenderers): H
       break;
     }
     case 'badge': {
-      el = slots.badge(layer.n);
+      el = slots.badge(layer.n, (data.to[layer.n - 1] ?? data.from[layer.n - 1])?.plane);
       // The badge belongs to the arriving state while it still has a plane there.
       el.dataset.side = data.to[layer.n - 1] ? 'to' : 'from';
       el.dataset.index = String(layer.n - 1);
