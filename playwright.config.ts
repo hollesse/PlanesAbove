@@ -15,10 +15,9 @@ export const EDITOR_LOGOS_OUT = path.join(os.tmpdir(), 'pa-editor-logos-out');
 export default defineConfig({
   testDir: 'tests/e2e',
   fullyParallel: true,
-  // One worker: the editor specs share one editor server and one EDITOR_OUT directory (they wipe it in beforeEach
-  // and assert on its whole listing), so two files running side by side corrupt each other. The Storybook
-  // projects are two tests, so a single worker costs nothing there.
-  workers: 1,
+  // The Storybook projects (webkit, chromium) are independent tests against a static server and run side by side.
+  // PW_WORKERS overrides the total (CI sets it to the runner's cores).
+  workers: process.env.PW_WORKERS ? Number(process.env.PW_WORKERS) : '50%',
   reporter: [['list']],
   use: { baseURL: `http://127.0.0.1:${PORT}` },
   webServer: [
@@ -29,6 +28,8 @@ export default defineConfig({
   projects: [
     { name: 'webkit', use: { ...devices['Desktop Safari'] } },
     { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
-    { name: 'editor-chromium', testDir: 'tests/e2e-editor', use: { ...devices['Desktop Chrome'], baseURL: `http://127.0.0.1:${EDITOR_PORT}` } },
+    // One worker for the editor: its specs share one editor server and one EDITOR_OUT directory (they wipe it in
+    // beforeEach and assert on its whole listing), so two editor files running side by side corrupt each other.
+    { name: 'editor-chromium', workers: 1, testDir: 'tests/e2e-editor', use: { ...devices['Desktop Chrome'], baseURL: `http://127.0.0.1:${EDITOR_PORT}` } },
   ],
 });

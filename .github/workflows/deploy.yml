@@ -1,10 +1,13 @@
-# Continuous deployment (ADR 0022): test -> build images -> push to GHCR; Doco-CD (ZimaDeploy, deploy/compose.yaml) pulls them.
+# Continuous deployment (ADR 0022): test + e2e (parallel) -> build images -> push to GHCR; Doco-CD (ZimaDeploy,
+# deploy/compose.yaml) pulls them. Only a run on main pushes; a manual run on any other branch builds the images
+# without pushing (dry run), so a pipeline change can be timed without triggering a deploy.
 name: deploy
 
 on:
   push:
     branches: [main]
-    paths-ignore: ["deploy/**"]
+    # .agentheim/** is task-board bookkeeping (no test, build or image reads it); deploy/** is picked up by Doco-CD directly.
+    paths-ignore: ["deploy/**", ".agentheim/**"]
   workflow_dispatch:
     inputs:
       force_tts:
@@ -13,7 +16,7 @@ on:
         default: false
 
 concurrency:
-  group: deploy-main
+  group: deploy-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -31,13 +34,14 @@ jobs:
       - run: npm run build
 
   publish:
-    # Gate: nothing is published unless typecheck, unit tests, build and the Playwright E2E run are green.
+    # Gate: nothing is built or published unless typecheck, unit tests, build and the Playwright E2E run are green.
     needs: [test, e2e]
     runs-on: ubuntu-latest
     permissions:
       contents: read
       packages: write
     env:
+      PUSH: ${{ github.ref == 'refs/heads/main' }}
       SERVICE_IMAGE: ghcr.io/hollesse/planesabove
       TTS_IMAGE: ghcr.io/hollesse/planesabove-tts
       STORYBOOK_IMAGE: ghcr.io/hollesse/planesabove-storybook
@@ -47,6 +51,7 @@ jobs:
           fetch-depth: 0
       - uses: docker/setup-buildx-action@v3
       - uses: docker/login-action@v3
+        if: env.PUSH == 'true'
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
@@ -56,7 +61,7 @@ jobs:
         uses: docker/build-push-action@v6
         with:
           context: .
-          push: true
+          push: ${{ env.PUSH == 'true' }}
           build-args: |
             GIT_SHA=${{ github.sha }}
           tags: |
@@ -70,7 +75,7 @@ jobs:
         with:
           context: .
           file: docker/storybook/Dockerfile
-          push: true
+          push: ${{ env.PUSH == 'true' }}
           tags: |
             ${{ env.STORYBOOK_IMAGE }}:main
             ${{ env.STORYBOOK_IMAGE }}:sha-${{ github.sha }}
@@ -82,6 +87,8 @@ jobs:
         run: |
           build=false
           if [ "${{ inputs.force_tts }}" = "true" ]; then build=true; fi
+          # Dry run on a branch: the Piper image only when asked for.
+          if [ "$PUSH" != "true" ]; then echo "build=$build" >> "$GITHUB_OUTPUT"; exit 0; fi
           before="${{ github.event.before }}"
           if [ -z "$before" ] || [ "$before" = "0000000000000000000000000000000000000000" ] \
              || ! git cat-file -e "$before^{commit}" 2>/dev/null; then
@@ -97,7 +104,7 @@ jobs:
         uses: docker/build-push-action@v6
         with:
           context: docker/piper
-          push: true
+          push: ${{ env.PUSH == 'true' }}
           tags: |
             ${{ env.TTS_IMAGE }}:main
             ${{ env.TTS_IMAGE }}:sha-${{ github.sha }}
@@ -105,8 +112,8 @@ jobs:
           cache-to: type=gha,scope=tts,mode=max
 
   # Playwright E2E (WebKit + Chromium) gates publish: a visibly broken scene must not reach the iPad (ADR 0022 amendment).
+  # Runs alongside test (no needs): both gate publish.
   e2e:
-    needs: test
     runs-on: ubuntu-latest
     # Official Playwright image: browsers and WebKit system libraries are already inside, so no
     # `playwright install --with-deps` (that apt step took 5 minutes on a slow mirror). The image tag MUST
@@ -122,4 +129,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci --ignore-scripts
+      # 4 workers = the runner's 4 vCPUs; the editor project stays at one worker (playwright.config.ts).
       - run: npm run e2e
+        env:
+          PW_WORKERS: 4
