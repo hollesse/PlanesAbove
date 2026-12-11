@@ -27,7 +27,7 @@ export const AlleBewegt: StoryObj = {
 };
 
 interface SwitchArgs { fromTime: SkyTime; fromWeather: SkyWeather; toTime: SkyTime; toWeather: SkyWeather }
-/** Wie in der App: fertiger Bildschirm im neuen Himmel, darüber blendet der alte Himmel aus (5 s); die Kopfzeile wechselt ihre Tinte mit. */
+/** Wie in der App (5 s): Himmelsfarbe, Sonne, Mond und Sterne blenden über, gleiche Wolken färben sich nur um, andere ziehen rechts raus bzw. links rein, Regen hört von oben her auf bzw. setzt Tropfen für Tropfen ein; die Kopfzeile wechselt ihre Tinte mit. */
 export const Himmelswechsel: StoryObj<SwitchArgs> = {
   name: 'Himmelswechsel (Überblendung)',
   args: { fromTime: 'day', fromWeather: 'light', toTime: 'day', toWeather: 'rain' },
