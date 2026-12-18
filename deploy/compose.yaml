@@ -28,6 +28,9 @@ services:
       - /DATA/AppData/homelab/apps/planesabove:/data   # SQLite (Sichtungslog), Audio-Cache, optional override.yaml
     labels:
       traefik.enable: "true"
+      zimadeploy.dashboard: "true"
+      zimadeploy.dashboard.name: "Himmel über dem Haus"
+      zimadeploy.dashboard.icon: "✈️"
       traefik.docker.network: proxy
       traefik.http.routers.planesabove.rule: Host(`planesabove.jtoepfer.de`) || Host(`planesabove.lan.jtoepfer.de`)
       traefik.http.services.planesabove.loadbalancer.server.port: "8080"
